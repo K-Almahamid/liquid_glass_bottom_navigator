@@ -179,7 +179,7 @@ class GlisseMotionPrototypePage extends StatefulWidget {
 }
 
 class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _labels = ['Home', 'Search', 'Inbox', 'Saved'];
   static const _icons = [
     Icons.home_rounded,
@@ -190,12 +190,20 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
 
   late final GlisseMotionDriver _motion;
   late final Ticker _ticker;
+  late final Ticker _backdropTicker;
   Duration? _lastTick;
+  Duration? _lastBackdropTick;
   int _selected = 0;
   bool _rtl = false;
   bool _reducedMotion = false;
   GlissePrototypeVisualMode _visualMode = GlissePrototypeVisualMode.motionOnly;
   GlisseOpticalDebugMode _debugMode = GlisseOpticalDebugMode.none;
+  double _backdropPhase = 0;
+  double _backdropScroll = 0;
+  bool _darkBackdrop = true;
+  bool _animateBackdrop = false;
+  int _backdropVersion = 0;
+  GlisseOpticalDiagnostics? _diagnostics;
   int? _pointer;
   Offset? _downLocal;
   bool _armed = false;
@@ -213,14 +221,50 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
       _motion.advance(elapsed - previous);
       if (!_motion.isMoving && _ticker.isActive) _ticker.stop();
     });
+    _backdropTicker = createTicker((elapsed) {
+      final previous = _lastBackdropTick ?? elapsed;
+      _lastBackdropTick = elapsed;
+      if (elapsed - previous >= const Duration(milliseconds: 66)) {
+        setState(() {
+          _backdropPhase += 0.12;
+          _backdropVersion++;
+        });
+        _lastBackdropTick = elapsed;
+      }
+    });
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _backdropTicker.dispose();
     _motion.dispose();
     super.dispose();
   }
+
+  GlisseBackdropSpec? get _backdropSpec {
+    final usesBackdrop =
+        _visualMode == GlissePrototypeVisualMode.opticalBackdrop ||
+        _visualMode == GlissePrototypeVisualMode.combinedOpticalLens;
+    if (!usesBackdrop) return null;
+    return GlisseBackdropSpec(
+      phase: _backdropPhase,
+      scrollOffset: _backdropScroll,
+      dark: _darkBackdrop,
+      version: _backdropVersion,
+    );
+  }
+
+  bool get _usesOpticalLayer =>
+      _visualMode != GlissePrototypeVisualMode.motionOnly;
+
+  bool get _includesContent =>
+      _visualMode == GlissePrototypeVisualMode.opticalTabContent ||
+      _visualMode == GlissePrototypeVisualMode.combinedOpticalLens;
+
+  bool get _includesBackdrop =>
+      _visualMode == GlissePrototypeVisualMode.opticalBackdrop ||
+      _visualMode == GlissePrototypeVisualMode.combinedOpticalLens;
 
   void _ensureTicker() {
     if (_motion.isMoving && !_ticker.isActive) {
@@ -398,8 +442,17 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                             child: Text('Motion only'),
                           ),
                           DropdownMenuItem(
-                            value: GlissePrototypeVisualMode.opticalLens,
-                            child: Text('Optical lens'),
+                            value: GlissePrototypeVisualMode.opticalTabContent,
+                            child: Text('Optical tab content'),
+                          ),
+                          DropdownMenuItem(
+                            value: GlissePrototypeVisualMode.opticalBackdrop,
+                            child: Text('Optical backdrop'),
+                          ),
+                          DropdownMenuItem(
+                            value:
+                                GlissePrototypeVisualMode.combinedOpticalLens,
+                            child: Text('Combined optical lens'),
                           ),
                         ],
                         onChanged: (value) {
@@ -439,6 +492,60 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                           }
                         },
                       ),
+                      Slider(
+                        value: _backdropScroll,
+                        min: 0,
+                        max: 260,
+                        label: 'Backdrop scroll ${_backdropScroll.round()}',
+                        onChanged: (value) {
+                          setState(() {
+                            _backdropScroll = value;
+                            _backdropVersion++;
+                          });
+                        },
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Animated backdrop source',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        value: _animateBackdrop,
+                        onChanged: (value) {
+                          setState(() => _animateBackdrop = value);
+                          _lastBackdropTick = null;
+                          if (value) {
+                            _backdropTicker.start();
+                          } else {
+                            _backdropTicker.stop();
+                          }
+                        },
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Dark backdrop',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        value: _darkBackdrop,
+                        onChanged: (value) {
+                          setState(() {
+                            _darkBackdrop = value;
+                            _backdropVersion++;
+                          });
+                        },
+                      ),
+                      if (_diagnostics != null)
+                        Text(
+                          'source captures: ${_diagnostics!.captureCount}  '
+                          'rate: ${_diagnostics!.captureFrequencyHz.toStringAsFixed(1)} Hz  '
+                          'texture: ${_diagnostics!.textureSize.width.round()}×${_diagnostics!.textureSize.height.round()}  '
+                          'memory: ${(_diagnostics!.estimatedBytes / 1024).round()} KiB',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
@@ -557,7 +664,7 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                         ],
                       ),
                     ),
-                    if (_visualMode == GlissePrototypeVisualMode.opticalLens)
+                    if (_usesOpticalLayer)
                       IgnorePointer(
                         child: GlisseOpticalLayer(
                           motion: _motion,
@@ -565,6 +672,12 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                           icons: _icons,
                           rtl: _rtl,
                           debugMode: _debugMode,
+                          backdrop: _backdropSpec,
+                          includeContent: _includesContent,
+                          includeBackdrop: _includesBackdrop,
+                          onDiagnostics: (value) {
+                            if (mounted) setState(() => _diagnostics = value);
+                          },
                         ),
                       ),
                   ],

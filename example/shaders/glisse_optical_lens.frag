@@ -7,6 +7,7 @@
 
 uniform vec2 u_size;
 uniform sampler2D u_source;
+uniform sampler2D u_backdrop;
 uniform vec2 u_tex_size;
 uniform vec2 u_tex_origin;
 uniform float u_dpr;
@@ -17,6 +18,8 @@ uniform float u_lift;
 uniform float u_depth;
 uniform float u_dispersion;
 uniform float u_debug;
+uniform float u_backdrop_enabled;
+uniform float u_content_enabled;
 
 out vec4 frag_color;
 
@@ -45,6 +48,10 @@ vec4 sample_source(vec2 local_pixel) {
   return texture(u_source, source_uv(local_pixel));
 }
 
+vec4 sample_backdrop(vec2 local_pixel) {
+  return texture(u_backdrop, source_uv(local_pixel));
+}
+
 void main() {
   vec2 local = FlutterFragCoord().xy;
   vec2 center = u_lens_center * u_dpr;
@@ -69,8 +76,19 @@ void main() {
   vec4 blue = sample_source((local - pull) / u_dpr);
 
   vec3 optical = vec3(red.r, green.g, blue.b);
-  float source_alpha = (red.a + green.a + blue.a) / 3.0;
+  float source_alpha = (red.a + green.a + blue.a) / 3.0 * u_content_enabled;
   optical = mix(sample_source(local / u_dpr).rgb, optical, 0.35 + 0.65 * bend);
+
+  vec4 backdrop_center = sample_backdrop(local / u_dpr);
+  vec4 backdrop_bent = sample_backdrop((local - pull) / u_dpr);
+  vec4 backdrop_soft = backdrop_bent * 0.55;
+  backdrop_soft += sample_backdrop((local - pull + vec2(2.0 * u_dpr, 0.0)) / u_dpr) * 0.1125;
+  backdrop_soft += sample_backdrop((local - pull - vec2(2.0 * u_dpr, 0.0)) / u_dpr) * 0.1125;
+  backdrop_soft += sample_backdrop((local - pull + vec2(0.0, 2.0 * u_dpr)) / u_dpr) * 0.1125;
+  backdrop_soft += sample_backdrop((local - pull - vec2(0.0, 2.0 * u_dpr)) / u_dpr) * 0.1125;
+  vec3 backdrop_optical = mix(backdrop_center.rgb, backdrop_soft.rgb, 0.25 + 0.75 * bend);
+  float backdrop_alpha = u_backdrop_enabled * coverage * 0.72;
+  optical = mix(backdrop_optical, optical, source_alpha);
 
   // A procedural rim catches light without replacing the sampled content.
   vec2 light = normalize(vec2(-0.25, -1.0));
@@ -78,7 +96,10 @@ void main() {
   float rim = pow(max(edge, 0.0), 1.15) * (0.18 + 0.42 * u_lift);
   optical += vec3(1.0, 0.96, 0.92) * (rim * (0.25 + 0.75 * facing));
 
-  vec4 output_color = vec4(clamp(optical, 0.0, 1.0), source_alpha * coverage + rim);
+  vec4 output_color = vec4(
+    clamp(optical, 0.0, 1.0),
+    max(backdrop_alpha, source_alpha * coverage) + rim
+  );
   if (u_debug > 2.5) {
     output_color = vec4(
       normal.x * 0.5 + 0.5,

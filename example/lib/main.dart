@@ -11,7 +11,12 @@ import 'gallery_theme.dart';
 import 'glisse_motion_prototype.dart';
 
 void main() {
-  runApp(const LiquidGlassExampleApp());
+  const opticalLab = bool.fromEnvironment('GLISSE_OPTICAL_LAB');
+  runApp(
+    opticalLab
+        ? const MaterialApp(home: GlisseMotionPrototypePage())
+        : const LiquidGlassExampleApp(),
+  );
 }
 
 /// Gallery for the local liquid-glass bar.
@@ -866,14 +871,16 @@ class _GalleryShell extends StatelessWidget {
               right: false,
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(top: 4, end: 8),
-                child: Material(
-                  color: colors.card.withValues(alpha: 0.94),
-                  shape: CircleBorder(side: BorderSide(color: colors.hairline)),
-                  clipBehavior: Clip.antiAlias,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Material(
+                      color: colors.card.withValues(alpha: 0.94),
+                      shape: CircleBorder(
+                        side: BorderSide(color: colors.hairline),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
                         tooltip: 'Open Glisse motion prototype',
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -883,7 +890,15 @@ class _GalleryShell extends StatelessWidget {
                         color: colors.ink,
                         icon: const Icon(Icons.multiline_chart_rounded),
                       ),
-                      IconButton(
+                    ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: colors.card.withValues(alpha: 0.94),
+                      shape: CircleBorder(
+                        side: BorderSide(color: colors.hairline),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
                         tooltip: 'Open appearance controls',
                         onPressed: () => showAppearanceSheet(
                           context: context,
@@ -893,8 +908,8 @@ class _GalleryShell extends StatelessWidget {
                         color: colors.ink,
                         icon: const Icon(Icons.tune_rounded),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -131,6 +131,33 @@ void main() {
       );
     });
 
+    test(
+      'backdrop descriptor invalidates scrolling, theme, and animation state',
+      () {
+        const first = GlisseBackdropSpec(
+          phase: 0,
+          scrollOffset: 0,
+          dark: true,
+          version: 1,
+        );
+        const scrolled = GlisseBackdropSpec(
+          phase: 0,
+          scrollOffset: 80,
+          dark: true,
+          version: 2,
+        );
+        const light = GlisseBackdropSpec(
+          phase: 0,
+          scrollOffset: 0,
+          dark: false,
+          version: 3,
+        );
+
+        expect(first.cacheKey, isNot(scrolled.cacheKey));
+        expect(first.cacheKey, isNot(light.cacheKey));
+      },
+    );
+
     test('maps logical tab indexes to physical RTL positions', () {
       final ltr = prototypeSlotCenters(
         width: 400,
@@ -207,6 +234,8 @@ void main() {
                 ],
                 rtl: false,
                 debugMode: GlisseOpticalDebugMode.none,
+                includeContent: true,
+                includeBackdrop: false,
               ),
             ),
           ),
