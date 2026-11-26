@@ -9,11 +9,15 @@ import 'destination_pages.dart';
 import 'gallery_controls.dart';
 import 'gallery_theme.dart';
 import 'glisse_motion_prototype.dart';
+import 'production_baseline_comparison.dart';
 
 void main() {
   const opticalLab = bool.fromEnvironment('GLISSE_OPTICAL_LAB');
+  const baselineLab = bool.fromEnvironment('GLISSE_BASELINE_LAB');
   runApp(
-    opticalLab
+    baselineLab
+        ? const MaterialApp(home: ProductionBaselineComparisonPage())
+        : opticalLab
         ? const MaterialApp(home: GlisseMotionPrototypePage())
         : const LiquidGlassExampleApp(),
   );
