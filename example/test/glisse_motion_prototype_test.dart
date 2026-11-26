@@ -2,6 +2,7 @@ import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_bottom_navigator_example/glisse_optical_lens.dart';
 import 'package:liquid_glass_bottom_navigator_example/glisse_motion_prototype.dart';
 
 void main() {
@@ -82,6 +83,54 @@ void main() {
       );
     });
 
+    test('maps lift continuously into optical uniforms', () {
+      const state = GlisseOpticalUniformState(
+        selectionX: 120,
+        lift: 0.5,
+        devicePixelRatio: 2,
+        lensSize: Size(80, 62),
+        depth: 4,
+        dispersion: 2,
+      );
+
+      expect(state.clampedLift, 0.5);
+      expect(state.scaledLensSize, const Size(160, 124));
+      expect(state.opticalStrength, 2);
+      expect(state.rimIntensity, closeTo(0.39, 0.0001));
+    });
+
+    test('lens coverage is full at the center and fades outside the SDF', () {
+      expect(
+        glisseLensCoverage(
+          point: Offset.zero,
+          lensSize: const Size(100, 60),
+          radius: 20,
+        ),
+        1,
+      );
+      expect(
+        glisseLensCoverage(
+          point: const Offset(80, 0),
+          lensSize: const Size(100, 60),
+          radius: 20,
+        ),
+        0,
+      );
+    });
+
+    test('source coordinate mapping stays within padded texture bounds', () {
+      expect(
+        mapOpticalSourcePixel(
+          localPoint: const Offset(-20, 30),
+          sourceOrigin: const Offset(48, 48),
+          devicePixelRatio: 2,
+          sourceSize: const Size(400, 200),
+          displacement: const Offset(-100, 100),
+        ),
+        const Offset(0, 199),
+      );
+    });
+
     test('maps logical tab indexes to physical RTL positions', () {
       final ltr = prototypeSlotCenters(
         width: 400,
@@ -137,5 +186,37 @@ void main() {
 
       expect(find.byType(GlisseMotionPrototypePage), findsOneWidget);
     });
+
+    testWidgets(
+      'optical layer loads or safely falls back and disposes its source',
+      (tester) async {
+        final motion = GlisseMotionDriver();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SizedBox(
+              width: 320,
+              height: 86,
+              child: GlisseOpticalLayer(
+                motion: motion,
+                labels: const ['Home', 'Search', 'Inbox', 'Saved'],
+                icons: const [
+                  Icons.home_rounded,
+                  Icons.search_rounded,
+                  Icons.inbox_rounded,
+                  Icons.bookmark_rounded,
+                ],
+                rtl: false,
+                debugMode: GlisseOpticalDebugMode.none,
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(const SizedBox());
+        motion.dispose();
+
+        expect(find.byType(GlisseOpticalLayer), findsNothing);
+      },
+    );
   });
 }

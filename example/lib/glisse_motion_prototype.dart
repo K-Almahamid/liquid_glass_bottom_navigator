@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'glisse_optical_lens.dart';
+
 /// A small, testable spring track used by the motion-only Glisse prototype.
 ///
 /// The track deliberately uses Flutter's analytic [SpringSimulation] rather
@@ -192,6 +194,8 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
   int _selected = 0;
   bool _rtl = false;
   bool _reducedMotion = false;
+  GlissePrototypeVisualMode _visualMode = GlissePrototypeVisualMode.motionOnly;
+  GlisseOpticalDebugMode _debugMode = GlisseOpticalDebugMode.none;
   int? _pointer;
   Offset? _downLocal;
   bool _armed = false;
@@ -347,7 +351,7 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
               ),
               const SizedBox(height: 8),
               const Text(
-                'Press, hold, drag, release, or select a tab programmatically. Optical refraction is intentionally out of scope for Phase 1.',
+                'Press, hold, drag, release, or select a tab programmatically. Compare the motion-only capsule with the bounded optical lens.',
                 style: TextStyle(color: Colors.white70, height: 1.4),
               ),
               const SizedBox(height: 24),
@@ -379,6 +383,61 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                               child: Text('Select ${_labels[i]}'),
                             ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<GlissePrototypeVisualMode>(
+                        decoration: const InputDecoration(
+                          labelText: 'Rendering mode',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                        dropdownColor: const Color(0xff18324c),
+                        value: _visualMode,
+                        items: const [
+                          DropdownMenuItem(
+                            value: GlissePrototypeVisualMode.motionOnly,
+                            child: Text('Motion only'),
+                          ),
+                          DropdownMenuItem(
+                            value: GlissePrototypeVisualMode.opticalLens,
+                            child: Text('Optical lens'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _visualMode = value);
+                          }
+                        },
+                      ),
+                      DropdownButtonFormField<GlisseOpticalDebugMode>(
+                        decoration: const InputDecoration(
+                          labelText: 'Optical debug view',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                        dropdownColor: const Color(0xff18324c),
+                        value: _debugMode,
+                        items: const [
+                          DropdownMenuItem(
+                            value: GlisseOpticalDebugMode.none,
+                            child: Text('None'),
+                          ),
+                          DropdownMenuItem(
+                            value: GlisseOpticalDebugMode.coverage,
+                            child: Text('SDF coverage'),
+                          ),
+                          DropdownMenuItem(
+                            value: GlisseOpticalDebugMode.displacement,
+                            child: Text('Displacement'),
+                          ),
+                          DropdownMenuItem(
+                            value: GlisseOpticalDebugMode.normal,
+                            child: Text('Surface normal'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _debugMode = value);
+                          }
+                        },
                       ),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
@@ -452,46 +511,63 @@ class _GlisseMotionPrototypePageState extends State<GlisseMotionPrototypePage>
                 onPointerMove: _pointerMove,
                 onPointerUp: _pointerUp,
                 onPointerCancel: _cancelPointer,
-                child: CustomPaint(
-                  painter: _GlisseSelectionPainter(
-                    _motion,
-                    _barWidth / _labels.length,
-                  ),
-                  child: Row(
-                    textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
-                    children: [
-                      for (var i = 0; i < _labels.length; i++)
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: i == _selected,
-                            label: _labels[i],
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _select(i),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    _icons[i],
-                                    color: Colors.white,
-                                    size: 24,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(
+                      painter: _GlisseSelectionPainter(
+                        _motion,
+                        _barWidth / _labels.length,
+                      ),
+                      child: Row(
+                        textDirection: _rtl
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                        children: [
+                          for (var i = 0; i < _labels.length; i++)
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: i == _selected,
+                                label: _labels[i],
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _select(i),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        _icons[i],
+                                        color: Colors.white,
+                                        size: 24,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _labels[i],
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _labels[i],
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
+                        ],
+                      ),
+                    ),
+                    if (_visualMode == GlissePrototypeVisualMode.opticalLens)
+                      IgnorePointer(
+                        child: GlisseOpticalLayer(
+                          motion: _motion,
+                          labels: _labels,
+                          icons: _icons,
+                          rtl: _rtl,
+                          debugMode: _debugMode,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
