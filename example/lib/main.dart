@@ -8,19 +8,9 @@ import 'appearance_sheet.dart';
 import 'destination_pages.dart';
 import 'gallery_controls.dart';
 import 'gallery_theme.dart';
-import 'glisse_motion_prototype.dart';
-import 'production_baseline_comparison.dart';
 
 void main() {
-  const opticalLab = bool.fromEnvironment('GLISSE_OPTICAL_LAB');
-  const baselineLab = bool.fromEnvironment('GLISSE_BASELINE_LAB');
-  runApp(
-    baselineLab
-        ? const MaterialApp(home: ProductionBaselineComparisonPage())
-        : opticalLab
-        ? const MaterialApp(home: GlisseMotionPrototypePage())
-        : const LiquidGlassExampleApp(),
-  );
+  runApp(const LiquidGlassExampleApp());
 }
 
 /// Gallery for the local liquid-glass bar.
@@ -875,45 +865,20 @@ class _GalleryShell extends StatelessWidget {
               right: false,
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(top: 4, end: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Material(
-                      color: colors.card.withValues(alpha: 0.94),
-                      shape: CircleBorder(
-                        side: BorderSide(color: colors.hairline),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        tooltip: 'Open Glisse motion prototype',
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const GlisseMotionPrototypePage(),
-                          ),
-                        ),
-                        color: colors.ink,
-                        icon: const Icon(Icons.multiline_chart_rounded),
-                      ),
+                child: Material(
+                  color: colors.card.withValues(alpha: 0.94),
+                  shape: CircleBorder(side: BorderSide(color: colors.hairline)),
+                  clipBehavior: Clip.antiAlias,
+                  child: IconButton(
+                    tooltip: 'Open appearance controls',
+                    onPressed: () => showAppearanceSheet(
+                      context: context,
+                      controls: readControls,
+                      onChanged: onApply,
                     ),
-                    const SizedBox(width: 8),
-                    Material(
-                      color: colors.card.withValues(alpha: 0.94),
-                      shape: CircleBorder(
-                        side: BorderSide(color: colors.hairline),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        tooltip: 'Open appearance controls',
-                        onPressed: () => showAppearanceSheet(
-                          context: context,
-                          controls: readControls,
-                          onChanged: onApply,
-                        ),
-                        color: colors.ink,
-                        icon: const Icon(Icons.tune_rounded),
-                      ),
-                    ),
-                  ],
+                    color: colors.ink,
+                    icon: const Icon(Icons.tune_rounded),
+                  ),
                 ),
               ),
             ),
