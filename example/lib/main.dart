@@ -8,6 +8,7 @@ import 'appearance_sheet.dart';
 import 'destination_pages.dart';
 import 'gallery_controls.dart';
 import 'gallery_theme.dart';
+import 'glisse_motion_prototype.dart';
 
 void main() {
   runApp(const LiquidGlassExampleApp());
@@ -869,15 +870,30 @@ class _GalleryShell extends StatelessWidget {
                   color: colors.card.withValues(alpha: 0.94),
                   shape: CircleBorder(side: BorderSide(color: colors.hairline)),
                   clipBehavior: Clip.antiAlias,
-                  child: IconButton(
-                    tooltip: 'Open appearance controls',
-                    onPressed: () => showAppearanceSheet(
-                      context: context,
-                      controls: readControls,
-                      onChanged: onApply,
-                    ),
-                    color: colors.ink,
-                    icon: const Icon(Icons.tune_rounded),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Open Glisse motion prototype',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GlisseMotionPrototypePage(),
+                          ),
+                        ),
+                        color: colors.ink,
+                        icon: const Icon(Icons.multiline_chart_rounded),
+                      ),
+                      IconButton(
+                        tooltip: 'Open appearance controls',
+                        onPressed: () => showAppearanceSheet(
+                          context: context,
+                          controls: readControls,
+                          onChanged: onApply,
+                        ),
+                        color: colors.ink,
+                        icon: const Icon(Icons.tune_rounded),
+                      ),
+                    ],
                   ),
                 ),
               ),
